@@ -1,0 +1,2 @@
+    [*.{js,ts,jsx,tsx,sol}]
+    max_line_length = 999
