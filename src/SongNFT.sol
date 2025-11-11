@@ -134,7 +134,14 @@ contract SongNFT is ERC721URIStorage, Ownable {
      * @param _audioUri The URI pointing to the master audio file for the collection.
      * @param _coverUri The URI pointing to the cover art for the collection.
      */
-    constructor(string memory _name, string memory _symbol, uint256 _nftPrice, address _artist, string memory _audioUri, string memory _coverUri) ERC721(_name, _symbol) Ownable(msg.sender) {
+    constructor(
+        string memory _name,
+        string memory _symbol,
+        uint256 _nftPrice,
+        address _artist,
+        string memory _audioUri,
+        string memory _coverUri
+    ) ERC721(_name, _symbol) Ownable(msg.sender) {
         _currentTokenId = 0;
         nftPrice = _nftPrice;
         artist = _artist;
