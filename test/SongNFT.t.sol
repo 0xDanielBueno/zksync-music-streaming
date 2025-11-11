@@ -4,7 +4,7 @@ pragma solidity ^0.8.30;
 import {Test} from "forge-std/Test.sol";
 import {SongNFT} from "../src/SongNFT.sol";
 
-contract CounterTest is Test {
+contract SongNFTTest is Test {
     SongNFT public songNft;
 
     address public ower = makeAddr("owner");
@@ -37,5 +37,10 @@ contract CounterTest is Test {
 
     function test_if_royalty_percent_is_set_correctly() public view {
         assertEq(songNft.ROYALTY_PERCENTAGE(), 30, "Royalty percent should match");
+    }
+
+    function test_if_this_contract_is_ERC721() public view {
+        assertTrue(songNft.supportsInterface(0x80ac58cd), "ERC721 interface should be supported");
+        assertTrue(songNft.supportsInterface(0x49064906), "ERC721URIStorage interface should be supported");
     }
 }

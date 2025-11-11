@@ -1,9 +1,18 @@
+######################################################################
+########################## Init project ##############################
+######################################################################
+
 forge init zksync-music-streaming
 
 forge install OpenZeppelin/openzeppelin-contracts
 
 forge remappings
 
+############################################################################
+########################## Deploy and verify ###############################
+############################################################################
+
+# Deploy the contract
 forge create src/Counter.sol:Counter \
   --rpc-url $zkEVM_RPC_URL \
   --account sepolia-zksync-keystore \
@@ -22,7 +31,12 @@ forge verify-contract \
     --verifier-url https://explorer.sepolia.era.zksync.dev/contract_verification \
     --zksync $CONTRACT_ADDRESS
 
+######################################################################
+########################## get the abi ###############################
+######################################################################
 
-git remote add origin https://github.com/0xDanielBueno/zksync-music-streaming.git
-git branch -M boilerplate01
-git push -u origin boilerplate01
+# Hardhat
+jq '.abi' artifacts/contracts/SongNFT.sol/SongNFT.json > abi.json
+
+# Foundry
+jq '.abi' out/SongNFT.sol/SongNFT.json > abi.json
