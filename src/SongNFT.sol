@@ -123,6 +123,62 @@ contract SongNFT is ERC721URIStorage, Ownable {
     uint256 public constant ROYALTY_PERCENTAGE = 30;
 
     /**
+     * @notice Emitted when a new NFT is successfully minted.
+     * @dev Logs the token ID, the buyer's address, and the price paid.
+     * This event allows off-chain services to track new token creation and ownership.
+     * @param tokenId The unique ID of the newly minted token.
+     * @param buyer The address of the account that received the NFT.
+     * @param price The price in wei paid for the mint.
+     */
+    event NFTMinted(uint256 indexed tokenId, address indexed buyer, uint256 price);
+
+    /**
+     * @notice Emitted when a royalty is generated from a new mint.
+     * @dev Logs the royalty amount collected from a specific mint, providing a transparent
+     * on-chain record of revenue generation before it is paid out.
+     * @param tokenId The ID of the token whose mint generated this royalty.
+     * @param amount The royalty amount in wei that was added to the contract's balance.
+     */
+    event RoyaltyCollected(uint256 indexed tokenId, uint256 amount);
+
+    /**
+     * @notice Emitted when the artist withdraws their accumulated royalties.
+     * @dev Signals that the artist has claimed their earnings. This is crucial for
+     * financial auditing and tracking the flow of funds out of the contract.
+     * @param artist The address of the artist who received the royalty payment.
+     * @param amount The total amount of royalties in wei paid out in the transaction.
+     */
+    event RoyaltyPaid(address indexed artist, uint256 amount);
+
+    /**
+     * @notice Restricts function access to addresses that currently own at least one NFT from this collection.
+     * @dev A reusable modifier that applies a token ownership check by calling the internal `_onlyNftHolder` function.
+     * This pattern separates the access control logic from its implementation, improving code clarity and reusability.
+     * The transaction will revert if the ownership condition is not met.
+     * @param user The address to verify for NFT ownership.
+     */
+    modifier onlyNftHolder(
+        address user
+    ) {
+        _onlyNftHolder(user);
+        _;
+    }
+
+    /**
+     * @notice Internal logic to verify if an address holds at least one NFT from this collection.
+     * @dev The core implementation of the ownership check, designed to be called by the `onlyNftHolder` modifier.
+     * As an `internal view` function, it only reads contract state (`balanceOf`) without modifying it.
+     * This separation makes the core logic modular and testable in isolation.
+     * Reverts if the user's balance is zero.
+     * @param user The address to check for a non-zero NFT balance.
+     */
+    function _onlyNftHolder(
+        address user
+    ) internal view {
+        require(balanceOf(user) > 0, "Caller does not own an NFT from this collection");
+    }
+
+    /**
      * @notice Initializes the contract and sets its initial state.
      * @dev This constructor runs only once when the contract is deployed. It sets the
      * token's name and symbol, establishes the deployer as the owner (`Ownable`),
@@ -150,30 +206,46 @@ contract SongNFT is ERC721URIStorage, Ownable {
     }
 
     /**
-     * @notice Emitted when a new NFT is successfully minted.
-     * @dev Logs the token ID, the buyer's address, and the price paid.
-     * This event allows off-chain services to track new token creation and ownership.
-     * @param tokenId The unique ID of the newly minted token.
-     * @param buyer The address of the account that received the NFT.
-     * @param price The price in wei paid for the mint.
+     * @notice Allows any user to mint a new SongNFT by sending the required payment.
+     * @dev This function performs the core minting process, which includes:
+     *      1. Validating the payment amount.
+     *      2. Calculating and accumulating the artist royalty.
+     *      3. Safely minting the new token with the next sequential ID.
+     *      4. Setting the token's metadata URI (using the ERC721URIStorage extension).
+     *      5. Emitting necessary events for off-chain tracking.
+     * @param _to The address that will receive the newly minted NFT.
+     * @return The unique ID of the token that was just minted.
      */
-    event NFTMinted(uint256 indexed tokenId, address indexed buyer, uint256 price);
+    function mintNft(
+        address _to
+    ) external payable returns (uint256) {
+        // 1. FUNDING VALIDATION: Ensure the sent Ether (msg.value) meets the contract's set price.
+        require(msg.value >= nftPrice, "Insufficient funds to mint NFT");
 
-    /**
-     * @notice Emitted when a royalty is generated from a new mint.
-     * @dev Logs the royalty amount collected from a specific mint, providing a transparent
-     * on-chain record of revenue generation before it is paid out.
-     * @param tokenId The ID of the token whose mint generated this royalty.
-     * @param amount The royalty amount in wei that was added to the contract's balance.
-     */
-    event RoyaltyCollected(uint256 indexed tokenId, uint256 amount);
+        // 2. TOKEN ID MANAGEMENT: Increment the counter and store the new ID locally.
+        _currentTokenId++;
+        uint256 newTokenId = _currentTokenId;
 
-    /**
-     * @notice Emitted when the artist withdraws their accumulated royalties.
-     * @dev Signals that the artist has claimed their earnings. This is crucial for
-     * financial auditing and tracking the flow of funds out of the contract.
-     * @param artist The address of the artist who received the royalty payment.
-     * @param amount The total amount of royalties in wei paid out in the transaction.
-     */
-    event RoyaltyPaid(address indexed artist, uint256 amount);
+        // 3. ROYALTY CALCULATION & ACCUMULATION: Calculate the artist's share and add it to the contract's balance.
+        // The calculation uses the formula: (Total Value * Percentage) / 100.
+        uint256 royaltyAmount = (msg.value * ROYALTY_PERCENTAGE) / 100;
+        royaltyBalance += royaltyAmount;
+
+        // 4. CORE MINTING: Execute the actual token creation and ownership assignment.
+        // This is the core ERC721 function that safely transfers the new token to _to.
+        _safeMint(_to, newTokenId);
+
+        // 5. METADATA ASSIGNMENT: Set the URI for the newly minted token's metadata.
+        // This uses the functionality provided by the ERC721URIStorage extension.
+        _setTokenURI(newTokenId, audioUri);
+
+        // 6. EVENT EMISSION: Notify the blockchain of the royalty collection.
+        emit RoyaltyCollected(newTokenId, royaltyAmount);
+
+        // 7. EVENT EMISSION: Notify the blockchain of the successful minting transaction.
+        emit NFTMinted(newTokenId, _to, msg.value);
+
+        // 8. RETURN: Return the ID of the new token to the caller.
+        return newTokenId;
+    }
 }

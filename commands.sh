@@ -1,6 +1,8 @@
-######################################################################
-########################## Init project ##############################
-######################################################################
+############################################################################
+############################# Init project ################################
+############################################################################
+
+cast wallet import sepolia-zksync-keystore --interactive
 
 forge init zksync-music-streaming
 
@@ -13,14 +15,14 @@ forge remappings
 ############################################################################
 
 # Deploy the contract
-forge create src/Counter.sol:Counter \
+forge create src/SongNFT.sol:SongNFT \
+  --zksync \
+  --verifier zksync \
   --rpc-url $zkEVM_RPC_URL \
   --account sepolia-zksync-keystore \
   --chain 300 \
-  --verifier zksync \
   --verifier-url https://explorer.sepolia.era.zksync.dev/contract_verification \
-  --verify \
-  --zksync \
+  --slow \
   --broadcast
 
 # Verify the contract
@@ -31,9 +33,9 @@ forge verify-contract \
     --verifier-url https://explorer.sepolia.era.zksync.dev/contract_verification \
     --zksync $CONTRACT_ADDRESS
 
-######################################################################
-########################## get the abi ###############################
-######################################################################
+############################################################################
+############################# get the abi ##################################
+############################################################################
 
 # Hardhat
 jq '.abi' artifacts/contracts/SongNFT.sol/SongNFT.json > abi.json
