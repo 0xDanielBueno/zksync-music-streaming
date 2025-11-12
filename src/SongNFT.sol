@@ -37,7 +37,7 @@ import {Ownable} from "@openzeppelin/contracts/access/Ownable.sol";
  * @dev Implements the ERC721 standard with individual metadata URIs via ERC721URIStorage
  * and includes an ownership model for administrative control via Ownable.
  */
-contract SongNFT is ERC721URIStorage, Ownable {
+contract SongNft is ERC721URIStorage, Ownable {
     /**
      * @dev A counter to automatically generate unique, sequential token IDs for each new NFT minted.
      * It is declared private to prevent external contracts from accessing or modifying it directly.
@@ -50,13 +50,13 @@ contract SongNFT is ERC721URIStorage, Ownable {
      * @dev This public variable stores the minting cost. Users must send this amount of Ether
      * with their mint transaction.
      */
-    uint256 public nftPrice;
+    uint256 public immutable nftPrice;
 
     /**
      * @notice The wallet address of the song's artist.
      * @dev This address is designated to receive royalty payments collected by the contract.
      */
-    address public artist;
+    address public immutable artist;
 
     /**
      * @notice The URI pointing to the master audio file of the song (e.g., an IPFS hash).
@@ -198,6 +198,7 @@ contract SongNFT is ERC721URIStorage, Ownable {
         string memory _audioUri,
         string memory _coverUri
     ) ERC721(_name, _symbol) Ownable(msg.sender) {
+        require(_artist != address(0), "Artist address cannot be the zero address");
         _currentTokenId = 0;
         nftPrice = _nftPrice;
         artist = _artist;
@@ -213,11 +214,11 @@ contract SongNFT is ERC721URIStorage, Ownable {
      *      3. Safely minting the new token with the next sequential ID.
      *      4. Setting the token's metadata URI (using the ERC721URIStorage extension).
      *      5. Emitting necessary events for off-chain tracking.
-     * @param _to The address that will receive the newly minted NFT.
+     * @param to The address that will receive the newly minted NFT.
      * @return The unique ID of the token that was just minted.
      */
     function mintNft(
-        address _to
+        address to
     ) external payable returns (uint256) {
         // 1. FUNDING VALIDATION: Ensure the sent Ether (msg.value) meets the contract's set price.
         require(msg.value >= nftPrice, "Insufficient funds to mint NFT");
@@ -231,21 +232,53 @@ contract SongNFT is ERC721URIStorage, Ownable {
         uint256 royaltyAmount = (msg.value * ROYALTY_PERCENTAGE) / 100;
         royaltyBalance += royaltyAmount;
 
-        // 4. CORE MINTING: Execute the actual token creation and ownership assignment.
-        // This is the core ERC721 function that safely transfers the new token to _to.
-        _safeMint(_to, newTokenId);
+        // 4. EVENT EMISSION: Notify the blockchain of the royalty collection.
+        emit RoyaltyCollected(newTokenId, royaltyAmount);
 
-        // 5. METADATA ASSIGNMENT: Set the URI for the newly minted token's metadata.
+        // 5. EVENT EMISSION: Notify the blockchain of the successful minting transaction.
+        emit NFTMinted(newTokenId, to, msg.value);
+
+        // 6. CORE MINTING: Execute the actual token creation and ownership assignment.
+        // This is the core ERC721 function that safely transfers the new token to _to.
+        _safeMint(to, newTokenId);
+
+        // 7. METADATA ASSIGNMENT: Set the URI for the newly minted token's metadata.
         // This uses the functionality provided by the ERC721URIStorage extension.
         _setTokenURI(newTokenId, audioUri);
 
-        // 6. EVENT EMISSION: Notify the blockchain of the royalty collection.
-        emit RoyaltyCollected(newTokenId, royaltyAmount);
-
-        // 7. EVENT EMISSION: Notify the blockchain of the successful minting transaction.
-        emit NFTMinted(newTokenId, _to, msg.value);
-
         // 8. RETURN: Return the ID of the new token to the caller.
         return newTokenId;
+    }
+
+    /**
+     * @notice Triggers the transfer of the entire `royaltyBalance` to the designated artist's address.
+     * @dev This function follows the "Checks-Effects-Interactions" security pattern to prevent re-entrancy attacks.
+     *      1. It captures the current balance locally.
+     *      2. It resets the contract's balance to zero (the "Effect") *before* the external call.
+     *      3. It sends the funds to the artist (the "Interaction").
+     *      4. It emits an event to log the transaction.
+     *      This function is `external` and can be called by any account to trigger the payout.
+     */
+    function payRoyalTies() external {
+        // 1. CAPTURE BALANCE: Store the amount to be paid in a local variable.
+        // This prevents issues if the royaltyBalance changes during execution.
+        uint256 amount = royaltyBalance;
+
+        // Ensure there's a balance to pay out. This also prevents wasting gas on zero-value transactions.
+        require(amount > 0, "No royalties to pay");
+
+        // 2. APPLY STATE CHANGE (Anti-Reentrancy): Reset the contract's balance to zero *before* the external call.
+        // This is the critical step in the Checks-Effects-Interactions pattern.
+        royaltyBalance = 0;
+
+        // 3. EVENT EMISSION: Log the successful payment on the blockchain for transparency and tracking.
+        emit RoyaltyPaid(artist, amount);
+
+        // 4. INTERACTION: Send the captured Ether amount to the artist's address.
+        // Using `.call{value: amount}("")` is the recommended safe way to send Ether.
+        (bool success,) = payable(artist).call{value: amount}("");
+
+        // 4. VALIDATE INTERACTION: Revert the entire transaction if the Ether transfer fails.
+        require(success, "Royalty payout failed");
     }
 }

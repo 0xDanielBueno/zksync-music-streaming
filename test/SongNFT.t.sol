@@ -2,10 +2,10 @@
 pragma solidity ^0.8.30;
 
 import {Test} from "forge-std/Test.sol";
-import {SongNFT} from "../src/SongNFT.sol";
+import {SongNft} from "../src/SongNFT.sol";
 
 contract SongNFTTest is Test {
-    SongNFT public songNft;
+    SongNft public songNft;
 
     address public ower = makeAddr("owner");
     address public artist = makeAddr("artist");
@@ -18,7 +18,7 @@ contract SongNFTTest is Test {
 
     function setUp() public {
         vm.prank(ower);
-        songNft = new SongNFT(NAME, SYMBOL, NFT_PRICE, artist, AUDIO_URI, COVER_URI);
+        songNft = new SongNft(NAME, SYMBOL, NFT_PRICE, artist, AUDIO_URI, COVER_URI);
     }
 
     function test_if_properties_of_SongNFT_are_set_correctly() public view {
