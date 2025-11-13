@@ -281,4 +281,30 @@ contract SongNft is ERC721URIStorage, Ownable {
         // 4. VALIDATE INTERACTION: Revert the entire transaction if the Ether transfer fails.
         require(success, "Royalty payout failed");
     }
+
+    /**
+     * @notice Returns a comprehensive summary of the contract's public state.
+     * @dev A token-gated `view` function that is only accessible to addresses currently holding
+     * at least one NFT from this collection, enforced by the `onlyNftHolder` modifier.
+     * It efficiently aggregates multiple state variables into the `NftInfo` struct, allowing
+     * a front-end or dApp to fetch all necessary information in a single, gas-free (off-chain) call.
+     * @param user The address of the caller, which is passed to the `onlyNftHolder` modifier
+     * to verify token ownership.
+     * @return An `NftInfo` struct in memory containing the collection's public data, such as
+     * price, artist address, and total supply (`currentTokenId`).
+     */
+    function getInfo(
+        address user
+    ) external view onlyNftHolder(user) returns (NftInfo memory) {
+        // This function constructs and returns the NftInfo struct, populating it with the
+        // current values of the contract's state variables.
+        return NftInfo({
+            nftPrice: nftPrice,
+            artist: artist,
+            audioUri: audioUri,
+            coverUri: coverUri,
+            royaltyBalance: royaltyBalance,
+            currentTokenId: _currentTokenId
+        });
+    }
 }

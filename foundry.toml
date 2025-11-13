@@ -5,6 +5,13 @@ libs = ["lib"]
 solc_version = "0.8.30"
 optimizer = true
 optimizer_runs = 200
+suppressed_warnings = ["assemblycreate"]
+
+[profile.default.zksync]
+compile = true
+fallback_oz = true
+mode = '3'
+suppressed_warnings = ["assemblycreate"]
 
 [fmt]
 multiline_func_header = "params_first"
